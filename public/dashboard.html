@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - ALI's Python Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/notifications.js"></script>
+</head>
+<body class="bg-gray-50">
+    <nav class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <a href="/dashboard" class="flex items-center space-x-2">
+                    <i class="fas fa-graduation-cap text-2xl"></i>
+                    <span class="font-bold text-xl">ALI's Python Lab</span>
+                </a>
+                <div class="flex items-center space-x-4">
+                    <a href="/profile" class="hover:text-indigo-200 transition flex items-center">
+                        <i class="fas fa-user-circle mr-2 text-xl"></i>
+                        <span id="username">Loading...</span>
+                    </a>
+                    <button onclick="logout()" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg transition flex items-center">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl text-white p-6 mb-8 shadow-xl">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold mb-2">Welcome back, <span id="studentName">Student</span>!</h1>
+                    <p class="text-indigo-100 text-sm">Continue your learning journey</p>
+                </div>
+                <div class="mt-4 md:mt-0 text-center">
+                    <div class="text-3xl font-bold" id="progressPercentage">0%</div>
+                    <p class="text-indigo-100 text-sm">Overall Progress</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition">
+                <div class="flex items-center">
+                    <div class="bg-indigo-100 rounded-full p-2 mr-3">
+                        <i class="fas fa-video text-indigo-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-500 text-xs">Total</p>
+                        <p class="text-xl font-bold" id="totalVideos">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition">
+                <div class="flex items-center">
+                    <div class="bg-green-100 rounded-full p-2 mr-3">
+                        <i class="fas fa-check-circle text-green-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-500 text-xs">Watched</p>
+                        <p class="text-xl font-bold" id="watchedVideos">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition">
+                <div class="flex items-center">
+                    <div class="bg-yellow-100 rounded-full p-2 mr-3">
+                        <i class="fas fa-clock text-yellow-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-500 text-xs">Remaining</p>
+                        <p class="text-xl font-bold" id="remainingVideos">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition">
+                <div class="flex items-center">
+                    <div class="bg-purple-100 rounded-full p-2 mr-3">
+                        <i class="fas fa-chart-line text-purple-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-500 text-xs">Rate</p>
+                        <p class="text-xl font-bold" id="completionRate">0%</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-md p-4 mb-8">
+            <h2 class="text-base font-semibold mb-3 flex items-center">
+                <i class="fas fa-chart-line text-indigo-600 mr-2"></i>
+                Your Progress
+            </h2>
+            <div class="relative pt-1">
+                <div class="flex mb-2 items-center justify-between">
+                    <div>
+                        <span class="text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full text-indigo-600 bg-indigo-200">
+                            Progress
+                        </span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-semibold inline-block text-indigo-600" id="progressText">
+                            0/0 videos
+                        </span>
+                    </div>
+                </div>
+                <div class="overflow-hidden h-3 mb-4 text-xs flex rounded-full bg-indigo-200">
+                    <div id="progressBar" style="width:0%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-indigo-600 transition-all duration-500 progress-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <h2 class="text-xl font-bold mb-4 flex items-center">
+            <i class="fas fa-video text-indigo-600 mr-2"></i>
+            Available Lessons
+        </h2>
+
+        <div id="videosContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        </div>
+    </div>
+    <template id="videoCardTemplate">
+        <div class="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
+            <div class="relative">
+                <div class="bg-gradient-to-r from-indigo-500 to-purple-600 h-24 flex items-center justify-center">
+                    <i class="fas fa-play-circle text-white text-3xl opacity-50"></i>
+                </div>
+                <div class="absolute top-2 right-2 video-status-container">
+                    <span class="video-status-badge px-2 py-1 text-xs font-semibold rounded-full shadow-lg"></span>
+                </div>
+            </div>
+            <div class="p-3">
+                <h3 class="text-sm font-semibold text-gray-800 mb-1 video-title line-clamp-2">Video Title</h3>
+                <p class="text-gray-500 text-xs mb-2 flex items-center">
+                    <i class="fas fa-eye mr-1"></i>
+                    <span class="video-views">0 views</span>
+                </p>
+                <button class="watch-btn w-full py-2 px-3 rounded-lg transition-all duration-300 text-sm font-medium flex items-center justify-center"></button>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        let currentUser = null;
+        let videos = [];
+
+        async function loadUser() {
+            try {
+                const response = await fetch('/api/me');
+                const data = await response.json();
+                
+                if (!data.user || data.user.role !== 'student') {
+                    window.location.href = '/';
+                    return;
+                }
+
+                currentUser = data.user;
+                document.getElementById('username').textContent = currentUser.name;
+                document.getElementById('studentName').textContent = currentUser.name;
+                
+                loadVideos();
+            } catch (error) {
+                console.error('Error loading user:', error);
+                notify.error('Failed to load user data');
+            }
+        }
+
+        async function loadVideos() {
+            try {
+                const response = await fetch('/api/videos');
+                videos = await response.json();
+                
+                const container = document.getElementById('videosContainer');
+                const template = document.getElementById('videoCardTemplate');
+                
+                container.innerHTML = '';
+                
+                if (videos.length === 0) {
+                    container.innerHTML = `
+                        <div class="col-span-full text-center py-12">
+                            <i class="fas fa-video-slash text-5xl text-gray-300 mb-4"></i>
+                            <p class="text-gray-500">No videos available yet.</p>
+                            <p class="text-gray-400 text-sm">Please check back later.</p>
+                        </div>
+                    `;
+                    updateProgress();
+                    return;
+                }
+
+                videos.forEach(video => {
+                    const card = template.content.cloneNode(true);
+                    
+                    card.querySelector('.video-title').textContent = video.title;
+                    card.querySelector('.video-views').textContent = (video.views || 0) + ' views';
+                    
+                    const badge = card.querySelector('.video-status-badge');
+                    const watchBtn = card.querySelector('.watch-btn');
+                    
+                    if (video.watched) {
+                        badge.textContent = '✓ Completed';
+                        badge.classList.add('bg-green-500', 'text-white');
+                        watchBtn.innerHTML = '<i class="fas fa-redo-alt mr-1"></i>Watch Again';
+                        watchBtn.classList.add('bg-gray-100', 'hover:bg-gray-200', 'text-gray-800', 'text-xs');
+                    } else {
+                        badge.textContent = 'Not Started';
+                        badge.classList.add('bg-yellow-500', 'text-white');
+                        watchBtn.innerHTML = '<i class="fas fa-play mr-1"></i>Start';
+                        watchBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'text-white', 'text-xs');
+                    }
+                    
+                    watchBtn.onclick = () => watchVideo(video.id, video.filename);
+                    
+                    container.appendChild(card);
+                });
+
+                updateProgress();
+            } catch (error) {
+                console.error('Error loading videos:', error);
+                notify.error('Failed to load videos');
+            }
+        }
+
+        async function watchVideo(videoId, filename) {
+            try {
+                await fetch(`/api/videos/${videoId}/watch`, { method: 'POST' });
+                window.location.href = `/watch?id=${videoId}&video=${encodeURIComponent(filename)}`;
+            } catch (error) {
+                console.error('Error watching video:', error);
+                notify.error('Failed to mark video as watched');
+            }
+        }
+
+        function updateProgress() {
+            const watched = videos.filter(v => v.watched).length;
+            const total = videos.length;
+            const percentage = total > 0 ? Math.round((watched / total) * 100) : 0;
+            
+            document.getElementById('totalVideos').textContent = total;
+            document.getElementById('watchedVideos').textContent = watched;
+            document.getElementById('remainingVideos').textContent = total - watched;
+            document.getElementById('completionRate').textContent = percentage + '%';
+            document.getElementById('progressPercentage').textContent = percentage + '%';
+            document.getElementById('progressText').textContent = `${watched}/${total} videos`;
+            document.getElementById('progressBar').style.width = percentage + '%';
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/';
+        }
+
+        loadUser();
+    </script>
+</body>
+</html>

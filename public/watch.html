@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Watch Video - ALI's Python Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="/js/notifications.js"></script>
+</head>
+<body class="bg-gray-900">
+    <nav class="bg-gray-800 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center h-14">
+                <a href="/dashboard" class="flex items-center space-x-2">
+                    <i class="fas fa-graduation-cap text-xl text-indigo-400"></i>
+                    <span class="font-bold text-lg">ALI's Python Lab</span>
+                </a>
+                <button onclick="logout()" class="bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg transition flex items-center text-sm">
+                    <i class="fas fa-sign-out-alt mr-1"></i> Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-6">
+        <div class="max-w-3xl mx-auto">
+            <div class="bg-black rounded-lg overflow-hidden shadow-2xl">
+                <video id="videoPlayer" class="w-full max-h-[60vh]" controls autoplay>
+                    <source src="" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+            
+            <div class="mt-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+                <a href="/dashboard" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition flex items-center text-sm w-full sm:w-auto justify-center">
+                    <i class="fas fa-arrow-left mr-1"></i>Back to Dashboard
+                </a>
+                <div class="bg-green-600 text-white px-4 py-2 rounded-lg flex items-center text-sm w-full sm:w-auto justify-center">
+                    <i class="fas fa-check-circle mr-1"></i>Marked as Watched
+                </div>
+            </div>
+
+            <div class="mt-3 text-gray-400 text-xs text-center">
+                <i class="fas fa-info-circle mr-1"></i>
+                Video has been automatically marked as watched
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const videoFile = urlParams.get('video');
+        
+        if (videoFile) {
+            document.querySelector('video source').src = `/uploads/${videoFile}`;
+            document.querySelector('video').load();
+        } else {
+            window.location.href = '/dashboard';
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>

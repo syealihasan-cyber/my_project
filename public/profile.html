@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - ALI's Python Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="/js/notifications.js"></script>
+</head>
+<body class="bg-gray-50">
+    <nav class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <a href="/dashboard" class="flex items-center space-x-2">
+                    <i class="fas fa-graduation-cap text-2xl"></i>
+                    <span class="font-bold text-xl">ALI's Python Lab</span>
+                </a>
+                <div class="flex items-center space-x-4">
+                    <a href="/profile" class="hover:text-indigo-200 transition flex items-center">
+                        <i class="fas fa-user-circle mr-2 text-xl"></i>
+                        <span id="username">Profile</span>
+                    </a>
+                    <button onclick="logout()" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg transition flex items-center">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-4xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md p-6 mb-6 relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-100 rounded-full -mr-16 -mt-16 opacity-50"></div>
+                
+                <div class="relative flex items-center space-x-4">
+                    <div class="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full p-3">
+                        <i class="fas fa-user-graduate text-3xl text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold" id="profileName">Loading...</h1>
+                        <p class="text-gray-600 text-sm" id="profileEmail">Loading...</p>
+                        <p class="text-xs text-gray-500 mt-1" id="profileJoined">Loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                    <div class="text-2xl font-bold text-indigo-600" id="videosWatched">0</div>
+                    <p class="text-gray-600 text-xs">Videos Watched</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                    <div class="text-2xl font-bold text-green-600" id="totalLogins">0</div>
+                    <p class="text-gray-600 text-xs">Total Logins</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                    <div class="text-2xl font-bold text-purple-600" id="completionRate">0%</div>
+                    <p class="text-gray-600 text-xs">Completion</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                    <div class="text-2xl font-bold text-blue-600" id="memberSince">0</div>
+                    <p class="text-gray-600 text-xs">Days Active</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+                <h2 class="text-base font-semibold mb-4 flex items-center">
+                    <i class="fas fa-video text-indigo-600 mr-2"></i>
+                    Your Video Progress
+                </h2>
+                <div class="space-y-3" id="videoProgressList">
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+                <h2 class="text-base font-semibold mb-4 flex items-center">
+                    <i class="fas fa-history text-indigo-600 mr-2"></i>
+                    Recent Login Activity
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Date & Time</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">IP Address</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Device</th>
+                            </tr>
+                        </thead>
+                        <tbody id="activityTable" class="divide-y divide-gray-200">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-base font-semibold mb-4 flex items-center">
+                    <i class="fas fa-key text-indigo-600 mr-2"></i>
+                    Change Password
+                </h2>
+                <form id="changePasswordForm" onsubmit="changePassword(event)">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <input type="password" name="currentPassword" placeholder="Current Password" required
+                               class="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <input type="password" name="newPassword" placeholder="New Password" required minlength="6"
+                               class="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <button type="submit" 
+                                class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg transition text-sm font-medium">
+                            Update Password
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+
+        async function loadProfile() {
+            try {
+                const response = await fetch('/api/me');
+                const data = await response.json();
+                
+                if (!data.user) {
+                    window.location.href = '/';
+                    return;
+                }
+
+                currentUser = data.user;
+                
+                const profileResponse = await fetch(`/api/profile/${currentUser.id}`);
+                const profileData = await profileResponse.json();
+                
+                document.getElementById('profileName').textContent = profileData.user.name;
+                document.getElementById('profileEmail').textContent = profileData.user.email;
+                document.getElementById('profileJoined').textContent = `Member since: ${new Date(profileData.user.created_at).toLocaleDateString()}`;
+                document.getElementById('username').textContent = profileData.user.name;
+                document.getElementById('videosWatched').textContent = profileData.stats.completedVideos || 0;
+                document.getElementById('totalLogins').textContent = profileData.stats.totalLogins || 0;
+                document.getElementById('completionRate').textContent = profileData.stats.completionRate + '%';
+                
+                const joinedDate = new Date(profileData.user.created_at);
+                const today = new Date();
+                const daysActive = Math.floor((today - joinedDate) / (1000 * 60 * 60 * 24));
+                document.getElementById('memberSince').textContent = daysActive;
+
+                const videoList = document.getElementById('videoProgressList');
+                if (profileData.videoProgress && profileData.videoProgress.length > 0) {
+                    videoList.innerHTML = profileData.videoProgress.map(v => `
+                        <div class="flex items-center justify-between p-2 bg-gray-50 rounded">
+                            <div class="flex-1">
+                                <span class="text-sm font-medium">${v.title}</span>
+                                <span class="ml-2 text-xs ${v.completed ? 'text-green-600' : 'text-gray-500'}">
+                                    ${v.completed ? '✓ Completed' : 'Not started'}
+                                </span>
+                            </div>
+                            ${v.watched_at ? `<span class="text-xs text-gray-500">${new Date(v.watched_at).toLocaleDateString()}</span>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    videoList.innerHTML = '<p class="text-gray-500 text-sm">No videos available</p>';
+                }
+
+                const tbody = document.getElementById('activityTable');
+                if (profileData.activities && profileData.activities.length > 0) {
+                    tbody.innerHTML = profileData.activities.map(activity => {
+                        let device = 'Unknown';
+                        if (activity.device_info) device = activity.device_info;
+                        
+                        return `
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-2 text-sm">${new Date(activity.login_time).toLocaleString()}</td>
+                                <td class="px-4 py-2 text-sm">${activity.ip_address || 'Unknown'}</td>
+                                <td class="px-4 py-2 text-sm">${device}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-2 text-center text-gray-500 text-sm">No login activity yet</td></tr>';
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+                notify.error('Failed to load profile');
+            }
+        }
+        async function changePassword(event) {
+            event.preventDefault();
+            const form = event.target;
+            const formData = new FormData(form);
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Updating...';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/change-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        currentPassword: formData.get('currentPassword'),
+                        newPassword: formData.get('newPassword')
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    notify.success('Password changed successfully!');
+                    form.reset();
+                } else {
+                    notify.error(data.error || 'Failed to change password');
+                }
+            } catch (error) {
+                notify.error('Error: ' + error.message);
+            } finally {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/';
+        }
+
+        loadProfile();
+    </script>
+</body>
+</html>

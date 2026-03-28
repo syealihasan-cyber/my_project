@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - ALI's Python Lab</title>
+
+    <script>
+    (function() {
+        console.log('📢 Loading notification system...');
+        
+        window.notify = {
+            success: function(msg) { 
+                alert('✅ ' + msg); 
+                console.log('✅ Success:', msg); 
+            },
+            error: function(msg) { 
+                alert('❌ ' + msg); 
+                console.error('❌ Error:', msg); 
+            },
+            warning: function(msg) { 
+                alert('⚠️ ' + msg); 
+                console.warn('⚠️ Warning:', msg); 
+            },
+            info: function(msg) { 
+                alert('ℹ️ ' + msg); 
+                console.info('ℹ️ Info:', msg); 
+            },
+            confirm: async function(msg) { 
+                return window.confirm(msg); 
+            },
+            prompt: async function(msg, val) { 
+                return window.prompt(msg, val); 
+            }
+        };
+        
+        console.log('✅ Notification system ready:', window.notify);
+    })();
+    </script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="/js/notifications.js"></script>
+    <style>
+        .table-cell-text {
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+        .stats-number {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .stats-label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .action-button {
+            font-size: 1.1rem;
+            padding: 0.5rem;
+            margin: 0 0.2rem;
+            transition: all 0.2s ease;
+        }
+        .action-button:hover {
+            transform: scale(1.1);
+        }
+        .action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+        .modal-content {
+            font-size: 1rem;
+        }
+        .student-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #4f46e5;
+        }
+        .badge-text {
+            font-size: 0.85rem;
+            padding: 0.35rem 0.75rem;
+        }
+        .table-header {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #6b7280;
+        }
+        .loading-spinner {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #3498db;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .btn-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+        .status-badge.active {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .status-badge.blocked {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+        .refresh-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-size: 14px;
+            z-index: 9999;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            display: none;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .refresh-indicator i {
+            font-size: 16px;
+        }
+        .debug-console {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            color: #00ff00;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-size: 12px;
+            z-index: 9999;
+            font-family: monospace;
+            display: none;
+        }
+        .emergency-badge {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            background: #f59e0b;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            z-index: 9998;
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="emergency-badge" id="emergencyBadge">
+        <i class="fas fa-exclamation-triangle mr-1"></i>
+        Fallback Mode
+    </div>
+
+    <div class="refresh-indicator" id="refreshIndicator">
+        <i class="fas fa-sync-alt fa-spin"></i>
+        <span>Updating data...</span>
+    </div>
+
+    <div class="debug-console" id="debugConsole">
+        <i class="fas fa-terminal mr-2"></i>
+        <span id="debugMessage">Ready</span>
+    </div>
+
+    <nav class="bg-gray-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-6">
+            <div class="flex justify-between items-center h-20">
+                <a href="/admin" class="flex items-center space-x-3">
+                    <i class="fas fa-graduation-cap text-3xl text-indigo-400"></i>
+                    <span class="font-bold text-2xl">ALI's Python Lab - Admin</span>
+                </a>
+                <div class="flex items-center space-x-6">
+                    <span class="text-gray-300 flex items-center text-lg">
+                        <i class="fas fa-user-shield mr-2 text-indigo-400 text-xl"></i>
+                        <span id="adminName" class="font-medium">Admin</span>
+                    </span>
+                    <button onclick="logout()" class="bg-red-600 hover:bg-red-700 px-6 py-3 rounded-lg transition flex items-center text-base font-medium">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mx-auto px-6 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-blue-100 stats-label">Total Users</p>
+                        <p class="stats-number" id="totalUsers">0</p>
+                    </div>
+                    <i class="fas fa-users text-4xl opacity-50"></i>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-green-100 stats-label">Active Students</p>
+                        <p class="stats-number" id="activeStudents">0</p>
+                    </div>
+                    <i class="fas fa-user-graduate text-4xl opacity-50"></i>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-purple-100 stats-label">Total Videos</p>
+                        <p class="stats-number" id="totalVideos">0</p>
+                    </div>
+                    <i class="fas fa-video text-4xl opacity-50"></i>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-yellow-100 stats-label">Today's Logins</p>
+                        <p class="stats-number" id="todayLogins">0</p>
+                    </div>
+                    <i class="fas fa-sign-in-alt text-4xl opacity-50"></i>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-red-100 stats-label">Blocked</p>
+                        <p class="stats-number" id="blockedStudents">0</p>
+                    </div>
+                    <i class="fas fa-ban text-4xl opacity-50"></i>
+                </div>
+            </div>
+            <div class="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-indigo-100 stats-label">Total Views</p>
+                        <p class="stats-number" id="totalViews">0</p>
+                    </div>
+                    <i class="fas fa-eye text-4xl opacity-50"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="bg-white rounded-xl shadow-md mb-8">
+            <div class="border-b border-gray-200 overflow-x-auto">
+                <nav class="flex">
+                    <button onclick="switchTab('dashboard')" id="dashboardTab" class="px-6 py-4 text-base font-medium border-b-2 border-indigo-600 text-indigo-600">
+                        <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+                    </button>
+                    <button onclick="switchTab('users')" id="usersTab" class="px-6 py-4 text-base font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent">
+                        <i class="fas fa-users mr-2"></i>Users
+                    </button>
+                    <button onclick="switchTab('students')" id="studentsTab" class="px-6 py-4 text-base font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent">
+                        <i class="fas fa-user-graduate mr-2"></i>Students
+                    </button>
+                    <button onclick="switchTab('videos')" id="videosTab" class="px-6 py-4 text-base font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent">
+                        <i class="fas fa-video mr-2"></i>Videos
+                    </button>
+                    <button onclick="switchTab('backup')" id="backupTab" class="px-6 py-4 text-base font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent">
+                        <i class="fas fa-database mr-2"></i>Backup
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Dashboard Tab -->
+            <div id="dashboardPanel" class="p-6">
+                <h3 class="text-xl font-semibold mb-6">System Overview</h3>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-gray-50 rounded-lg p-6">
+                        <h4 class="text-lg font-medium mb-4 flex items-center">
+                            <i class="fas fa-history text-indigo-600 mr-2"></i>
+                            Recent Logins
+                        </h4>
+                        <div class="space-y-3 text-base" id="recentLogins">
+                            Loading...
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-50 rounded-lg p-6">
+                        <h4 class="text-lg font-medium mb-4 flex items-center">
+                            <i class="fas fa-chart-line text-indigo-600 mr-2"></i>
+                            System Stats
+                        </h4>
+                        <div class="space-y-3 text-base" id="systemStats">
+                            Loading...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users Tab -->
+            <div id="usersPanel" class="p-6 hidden">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                    <h3 class="text-xl font-semibold">Manage Users</h3>
+                    <button onclick="showCreateUserModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg transition flex items-center text-base">
+                        <i class="fas fa-plus-circle mr-2"></i>Create New User
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left table-header">ID</th>
+                                <th class="px-4 py-3 text-left table-header">Name</th>
+                                <th class="px-4 py-3 text-left table-header">Email</th>
+                                <th class="px-4 py-3 text-left table-header">Role</th>
+                                <th class="px-4 py-3 text-left table-header">Status</th>
+                                <th class="px-4 py-3 text-left table-header">Joined</th>
+                                <th class="px-4 py-3 text-left table-header">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody" class="divide-y divide-gray-200">
+                            <tr><td colspan="7" class="text-center py-8">Loading users...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Students Tab -->
+            <div id="studentsPanel" class="p-6 hidden">
+                <h3 class="text-xl font-semibold mb-6">Student Management</h3>
+                
+                <!-- Search and Filter -->
+                <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                    <input type="text" id="studentSearch" placeholder="Search students by name or email..." 
+                           class="flex-1 px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    <select id="studentFilter" class="px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <option value="all">All Students</option>
+                        <option value="active">Active Only</option>
+                        <option value="blocked">Blocked Only</option>
+                    </select>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left table-header">Name</th>
+                                <th class="px-4 py-3 text-left table-header">Joined</th>
+                                <th class="px-4 py-3 text-left table-header">Last Login</th>
+                                <th class="px-4 py-3 text-left table-header">Device</th>
+                                <th class="px-4 py-3 text-left table-header">Videos</th>
+                                <th class="px-4 py-3 text-left table-header">Logins</th>
+                                <th class="px-4 py-3 text-left table-header">Status</th>
+                                <th class="px-4 py-3 text-left table-header">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentsTableBody" class="divide-y divide-gray-200">
+                            <tr><td colspan="8" class="text-center py-8">Loading students...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Videos Tab -->
+            <div id="videosPanel" class="p-6 hidden">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                    <h3 class="text-xl font-semibold">Manage Videos</h3>
+                    <button onclick="showUploadVideoModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg transition flex items-center text-base">
+                        <i class="fas fa-cloud-upload-alt mr-2"></i>Upload New Video
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="videosGrid">
+                    <div class="col-span-full text-center py-12">Loading videos...</div>
+                </div>
+            </div>
+
+            <!-- Backup Tab -->
+            <div id="backupPanel" class="p-6 hidden">
+                <h3 class="text-xl font-semibold mb-6">Backup & Recovery</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <!-- Create Backup -->
+                    <div class="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl p-6 border-2 border-indigo-100">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-indigo-600 rounded-full p-4 mr-4">
+                                <i class="fas fa-save text-white text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg">Create Backup</h4>
+                                <p class="text-gray-600">Manual database backup</p>
+                            </div>
+                        </div>
+                        <button id="createBackupBtn" onclick="createBackup(event)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-lg transition text-base font-medium">
+                            <i class="fas fa-database mr-2"></i>Create Backup
+                        </button>
+                    </div>
+
+                    <!-- Upload Backup -->
+                    <div class="bg-gradient-to-br from-green-50 to-teal-50 rounded-xl p-6 border-2 border-green-100">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-green-600 rounded-full p-4 mr-4">
+                                <i class="fas fa-upload text-white text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg">Upload Backup</h4>
+                                <p class="text-gray-600">Restore from uploaded file</p>
+                            </div>
+                        </div>
+                        <input type="file" id="backupUpload" accept=".db" class="hidden" onchange="uploadBackup(this)">
+                        <button id="uploadBackupBtn" onclick="document.getElementById('backupUpload').click()" class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg transition text-base font-medium">
+                            <i class="fas fa-upload mr-2"></i>Upload Backup
+                        </button>
+                    </div>
+
+                    <!-- Restore Backup -->
+                    <div class="bg-gradient-to-br from-yellow-50 to-orange-50 rounded-xl p-6 border-2 border-yellow-100">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-yellow-600 rounded-full p-4 mr-4">
+                                <i class="fas fa-history text-white text-xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg">Restore Backup</h4>
+                                <p class="text-gray-600">Select from existing backups</p>
+                            </div>
+                        </div>
+                        <select id="backupSelect" class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg mb-3">
+                            <option value="">Select backup...</option>
+                        </select>
+                        <button id="restoreBackupBtn" onclick="restoreBackup(event)" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white py-3 rounded-lg transition text-base font-medium">
+                            <i class="fas fa-undo mr-2"></i>Restore
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Backup History -->
+                <div class="bg-white rounded-xl border border-gray-200">
+                    <div class="px-6 py-4 border-b border-gray-200">
+                        <h4 class="font-semibold text-lg flex items-center">
+                            <i class="fas fa-history text-indigo-600 mr-2"></i>
+                            Backup History
+                        </h4>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left table-header">File</th>
+                                    <th class="px-4 py-3 text-left table-header">Size</th>
+                                    <th class="px-4 py-3 text-left table-header">Created</th>
+                                    <th class="px-4 py-3 text-left table-header">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="backupHistoryBody" class="divide-y divide-gray-200">
+                                <tr><td colspan="4" class="text-center py-8">Loading backups...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create User Modal -->
+    <div id="createUserModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <h3 class="modal-title mb-4">Create New User</h3>
+                <form id="createUserForm" onsubmit="createUser(event)">
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Username *</label>
+                        <input type="text" name="name" required 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Email *</label>
+                        <input type="email" name="email" required 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Password *</label>
+                        <input type="text" name="password" required minlength="6"
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <p class="text-sm text-gray-500 mt-1">Min 6 characters</p>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Role</label>
+                        <select name="role" class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg">
+                            <option value="student">Student</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="hideCreateUserModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-base">Cancel</button>
+                        <button type="submit" class="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-base">Create</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Block Student Modal -->
+    <div id="blockStudentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <h3 class="modal-title mb-4">Block Student</h3>
+                <input type="hidden" id="blockStudentId">
+                <div class="mb-4">
+                    <label class="block text-base font-medium text-gray-700 mb-2">Student: <span id="blockStudentName" class="font-semibold"></span></label>
+                    <label class="block text-base font-medium text-gray-700 mb-2">Reason for blocking *</label>
+                    <textarea id="blockReason" rows="3" class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" placeholder="Enter reason..."></textarea>
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="hideBlockStudentModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-base">Cancel</button>
+                    <button type="button" id="confirmBlockBtn" onclick="confirmBlockStudent()" class="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 text-base">Block Student</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Video Modal -->
+    <div id="uploadVideoModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <h3 class="modal-title mb-4">Upload New Video</h3>
+                <form id="uploadVideoForm" onsubmit="uploadVideoWithTitle(event)">
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Video Title *</label>
+                        <input type="text" id="videoTitle" name="title" required 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                               placeholder="e.g., Python Tutorial for Beginners">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Description</label>
+                        <textarea id="videoDescription" name="description" rows="3"
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                               placeholder="Video description..."></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Video File *</label>
+                        <input type="file" id="videoFile" accept="video/*" required
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                        <p class="text-sm text-gray-500 mt-1">Max size: 500MB (MP4, WebM, OGG, MOV, AVI, MKV)</p>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="hideUploadVideoModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-base">Cancel</button>
+                        <button type="submit" class="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-base">Upload</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Video Modal -->
+    <div id="editVideoModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <h3 class="modal-title mb-4">Edit Video</h3>
+                <form id="editVideoForm" onsubmit="updateVideo(event)">
+                    <input type="hidden" id="editVideoId">
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Video Title *</label>
+                        <input type="text" id="editVideoTitle" required 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Description</label>
+                        <textarea id="editVideoDescription" rows="3"
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="hideEditVideoModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-base">Cancel</button>
+                        <button type="submit" class="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-base">Update</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div id="editUserModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <h3 class="modal-title mb-4">Edit User</h3>
+                <form id="editUserForm" onsubmit="updateUser(event)">
+                    <input type="hidden" id="editUserId">
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Username</label>
+                        <input type="text" id="editUserName" required 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Email</label>
+                        <input type="email" id="editUserEmail" required 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Role</label>
+                        <select id="editUserRole" class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg">
+                            <option value="student">Student</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="editUserActive" class="w-5 h-5 rounded border-gray-300 text-indigo-600">
+                            <span class="ml-2 text-base text-gray-700">Account Active</span>
+                        </label>
+                    </div>
+                    <div class="mb-4">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="editUserBlocked" class="w-5 h-5 rounded border-gray-300 text-red-600">
+                            <span class="ml-2 text-base text-gray-700">Blocked</span>
+                        </label>
+                    </div>
+                    <div class="mb-4" id="blockReasonContainer" style="display: none;">
+                        <label class="block text-base font-medium text-gray-700 mb-2">Block Reason</label>
+                        <textarea id="editBlockReason" rows="2" 
+                               class="w-full px-4 py-3 text-base border border-gray-300 rounded-lg"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="hideEditUserModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-base">Cancel</button>
+                        <button type="submit" id="updateUserBtn" class="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-base">Update</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Details Modal -->
+    <div id="studentDetailsModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="modal-title" id="studentDetailName">Student Details</h3>
+                    <button onclick="hideStudentDetailsModal()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <p class="text-base text-gray-600">Videos Watched</p>
+                        <p class="text-3xl font-bold" id="studentDetailVideos">0</p>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <p class="text-base text-gray-600">Completion Rate</p>
+                        <p class="text-3xl font-bold" id="studentDetailRate">0%</p>
+                    </div>
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <p class="text-base text-gray-600">Total Logins</p>
+                        <p class="text-3xl font-bold" id="studentDetailLogins">0</p>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h4 class="text-lg font-medium mb-3">Video Progress</h4>
+                    <div class="space-y-3" id="studentVideoProgress">
+                        Loading...
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-lg font-medium mb-3">Login History</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-base">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left">Date & Time</th>
+                                    <th class="px-4 py-3 text-left">IP Address</th>
+                                    <th class="px-4 py-3 text-left">Device</th>
+                                </tr>
+                            </thead>
+                            <tbody id="studentLoginHistory" class="divide-y divide-gray-200">
+                                <tr><td colspan="3" class="text-center py-4">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Password Modal -->
+    <div id="resetPasswordModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <h3 class="modal-title mb-4">Reset Password</h3>
+                
+                <!-- Success Result (Shows after reset) -->
+                <div id="resetPasswordResult" class="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg hidden">
+                    <p class="text-base text-green-800 mb-2 flex items-center">
+                        <i class="fas fa-check-circle mr-2"></i>
+                        Password reset successfully!
+                    </p>
+                    <p class="text-sm text-gray-600 mb-2">New password for <span id="resetUsername" class="font-semibold"></span>:</p>
+                    <div class="flex items-center space-x-2 bg-white p-3 rounded border border-green-300">
+                        <code id="newPasswordDisplay" class="flex-1 font-mono text-lg font-bold text-indigo-600"></code>
+                        <button onclick="copyNewPassword()" class="text-indigo-600 hover:text-indigo-800 p-2 hover:bg-indigo-50 rounded transition" title="Copy to clipboard">
+                            <i class="fas fa-copy text-xl"></i>
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">Make sure to copy this password now. You won't see it again!</p>
+                </div>
+                
+                <!-- Confirm Section (Shows initially) -->
+                <div id="resetPasswordConfirm">
+                    <p class="text-base text-gray-600 mb-4">Are you sure you want to reset this user's password?</p>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="hideResetPasswordModal()" class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 text-base">Cancel</button>
+                        <button type="button" id="resetPasswordBtn" onclick="confirmResetPassword()" class="px-6 py-3 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 text-base">Reset Password</button>
+                    </div>
+                </div>
+                
+                <!-- Close button after success -->
+                <div id="resetPasswordClose" class="hidden">
+                    <div class="flex justify-end">
+                        <button type="button" onclick="hideResetPasswordModal()" class="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-base">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Yeh ensure karta hai ke notify hamesha defined rahe
+        (function() {
+            if (typeof window.notify === 'undefined') {
+                console.warn('⚠️ Notify not found, creating emergency fallback');
+                window.notify = {
+                    success: function(msg) { alert('✅ ' + msg); },
+                    error: function(msg) { alert('❌ ' + msg); },
+                    warning: function(msg) { alert('⚠️ ' + msg); },
+                    info: function(msg) { alert('ℹ️ ' + msg); },
+                    confirm: async function(msg) { return window.confirm(msg); },
+                    prompt: async function(msg, val) { return window.prompt(msg, val); }
+                };
+                document.getElementById('emergencyBadge').style.display = 'flex';
+            }
+            console.log('✅ Notify is ready:', window.notify);
+        })();
+
+        let currentUser = null;
+        let users = [];
+        let videos = [];
+        let students = [];
+        let backups = [];
+        let currentResetUserId = null;
+        let currentTab = 'dashboard';
+        let isProcessing = {
+            block: false,
+            unblock: false,
+            backup: false,
+            restore: false,
+            update: false,
+            reset: false,
+            delete: false
+        };
+
+        function debugLog(message, data = null) {
+            const timestamp = new Date().toLocaleTimeString();
+            console.log(`[${timestamp}] 🔍 ${message}`, data || '');
+            
+            const debugEl = document.getElementById('debugConsole');
+            const debugMsg = document.getElementById('debugMessage');
+            if (debugEl && debugMsg) {
+                debugMsg.textContent = message;
+                debugEl.style.display = 'flex';
+                setTimeout(() => {
+                    debugEl.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        function showRefreshIndicator() {
+            document.getElementById('refreshIndicator').style.display = 'flex';
+        }
+
+        function hideRefreshIndicator() {
+            setTimeout(() => {
+                document.getElementById('refreshIndicator').style.display = 'none';
+            }, 500);
+        }
+
+        async function apiCall(url, options = {}) {
+            try {
+                const response = await fetch(url, {
+                    ...options,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || `HTTP ${response.status}`);
+                }
+                
+                return data;
+            } catch (error) {
+                debugLog(`API Error: ${error.message}`, { url, options });
+                throw error;
+            }
+        }
+
+        async function loadAdmin() {
+            try {
+                debugLog('Loading admin data...');
+                
+                const response = await fetch('/api/me');
+                const data = await response.json();
+                
+                if (!data.user || data.user.role !== 'admin') {
+                    window.location.href = '/';
+                    return;
+                }
+
+                currentUser = data.user;
+                document.getElementById('adminName').textContent = currentUser.name;
+                
+                await refreshAllData();
+                
+                debugLog('✅ Admin dashboard loaded successfully');
+            } catch (error) {
+                console.error('Error loading admin:', error);
+                if (window.notify) window.notify.error('Failed to load admin data');
+                else alert('Failed to load admin data');
+            }
+        }
+
+        async function refreshAllData() {
+            showRefreshIndicator();
+            debugLog('Refreshing all data...');
+            
+            try {
+                await Promise.all([
+                    loadStats(),
+                    loadUsers(),
+                    loadVideos(),
+                    loadStudents(),
+                    loadBackups(),
+                    loadRecentActivity()
+                ]);
+                
+                debugLog('✅ All data refreshed successfully');
+            } catch (error) {
+                console.error('Error refreshing data:', error);
+                if (window.notify) window.notify.error('Failed to refresh data');
+            } finally {
+                hideRefreshIndicator();
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const data = await apiCall('/api/admin/stats');
+                
+                document.getElementById('totalUsers').textContent = data.totalUsers || 0;
+                document.getElementById('activeStudents').textContent = data.activeStudents || 0;
+                document.getElementById('totalVideos').textContent = data.totalVideos || 0;
+                document.getElementById('todayLogins').textContent = data.todayLogins || 0;
+                document.getElementById('blockedStudents').textContent = data.blockedStudents || 0;
+                document.getElementById('totalViews').textContent = data.totalViews || 0;
+                
+                debugLog('Stats loaded', data);
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        async function loadRecentActivity() {
+            try {
+                const usersData = await apiCall('/api/admin/users');
+                
+                const recentLogins = usersData
+                    .filter(u => u.last_login)
+                    .sort((a, b) => new Date(b.last_login) - new Date(a.last_login))
+                    .slice(0, 5);
+                
+                const recentHtml = recentLogins.length ? recentLogins.map(u => `
+                    <div class="flex items-center justify-between text-base p-2 hover:bg-gray-100 rounded">
+                        <span class="font-medium">${u.name}</span>
+                        <span class="text-gray-500 text-sm">${new Date(u.last_login).toLocaleString()}</span>
+                    </div>
+                `).join('') : '<p class="text-gray-500 text-base">No recent logins</p>';
+                
+                document.getElementById('recentLogins').innerHTML = recentHtml;
+                
+                const stats = await apiCall('/api/admin/stats');
+                document.getElementById('systemStats').innerHTML = `
+                    <div class="flex justify-between text-base p-2 hover:bg-gray-100 rounded">
+                        <span>Total Users:</span>
+                        <span class="font-medium">${stats.totalUsers}</span>
+                    </div>
+                    <div class="flex justify-between text-base p-2 hover:bg-gray-100 rounded">
+                        <span>Total Videos:</span>
+                        <span class="font-medium">${stats.totalVideos}</span>
+                    </div>
+                    <div class="flex justify-between text-base p-2 hover:bg-gray-100 rounded">
+                        <span>Total Views:</span>
+                        <span class="font-medium">${stats.totalViews}</span>
+                    </div>
+                    <div class="flex justify-between text-base p-2 hover:bg-gray-100 rounded">
+                        <span>Completion Rate:</span>
+                        <span class="font-medium">${Math.round((stats.totalCompletions / (stats.totalVideos * stats.totalUsers)) * 100) || 0}%</span>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Error loading recent activity:', error);
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                users = await apiCall('/api/admin/users');
+                debugLog(`Loaded ${users.length} users`);
+                
+                if (currentTab === 'users') {
+                    displayUsers();
+                }
+            } catch (error) {
+                console.error('Error loading users:', error);
+                if (window.notify) window.notify.error('Failed to load users');
+            }
+        }
+
+        function displayUsers() {
+            const tbody = document.getElementById('usersTableBody');
+            
+            if (!users.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-gray-500">No users found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = users.map(user => {
+                const statusBadges = [];
+                statusBadges.push(`<span class="badge-text px-3 py-1.5 text-xs rounded-full ${user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${user.is_active ? 'Active' : 'Inactive'}</span>`);
+                if (user.is_blocked) {
+                    statusBadges.push('<span class="badge-text px-3 py-1.5 text-xs rounded-full bg-red-100 text-red-800">Blocked</span>');
+                }
+                
+                return `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 table-cell-text">${user.id}</td>
+                    <td class="px-4 py-3 table-cell-text font-medium">${user.name}</td>
+                    <td class="px-4 py-3 table-cell-text">${user.email}</td>
+                    <td class="px-4 py-3">
+                        <span class="badge-text px-3 py-1.5 text-xs rounded-full ${user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-green-100 text-green-800'}">
+                            ${user.role}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap gap-1">${statusBadges.join(' ')}</div>
+                    </td>
+                    <td class="px-4 py-3 table-cell-text">${user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex space-x-2">
+                            <button onclick="showEditUserModal(${user.id})" class="action-button text-blue-600 hover:text-blue-800" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="showResetPasswordModal(${user.id}, '${user.name}')" class="action-button text-yellow-600 hover:text-yellow-800" title="Reset Password">
+                                <i class="fas fa-key"></i>
+                            </button>
+                            ${user.name !== 'xnoctive' ? `
+                                <button onclick="deleteUser(${user.id})" class="action-button text-red-600 hover:text-red-800" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        async function loadStudents() {
+            try {
+                students = await apiCall('/api/admin/students');
+                debugLog(`Loaded ${students.length} students`);
+                
+                if (currentTab === 'students') {
+                    filterAndDisplayStudents();
+                }
+            } catch (error) {
+                console.error('Error loading students:', error);
+                if (window.notify) window.notify.error('Failed to load students');
+            }
+        }
+
+        function filterAndDisplayStudents() {
+            const searchTerm = document.getElementById('studentSearch')?.value.toLowerCase() || '';
+            const filterValue = document.getElementById('studentFilter')?.value || 'all';
+            
+            let filteredStudents = [...students];
+            
+            if (searchTerm) {
+                filteredStudents = filteredStudents.filter(s => 
+                    s.name.toLowerCase().includes(searchTerm) || 
+                    (s.email && s.email.toLowerCase().includes(searchTerm))
+                );
+            }
+            
+            if (filterValue === 'active') {
+                filteredStudents = filteredStudents.filter(s => !s.is_blocked);
+            } else if (filterValue === 'blocked') {
+                filteredStudents = filteredStudents.filter(s => s.is_blocked);
+            }
+            
+            const tbody = document.getElementById('studentsTableBody');
+            
+            if (!filteredStudents.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-500 text-base">No students found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = filteredStudents.map(student => {
+                const statusClass = student.is_blocked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
+                const statusText = student.is_blocked ? 'Blocked' : 'Active';
+                
+                return `
+                <tr class="hover:bg-gray-50 ${student.is_blocked ? 'bg-red-50' : ''}">
+                    <td class="px-4 py-3">
+                        <button onclick="showStudentDetails(${student.id})" class="student-name hover:underline">
+                            ${student.name}
+                        </button>
+                    </td>
+                    <td class="px-4 py-3 table-cell-text">${student.created_at ? new Date(student.created_at).toLocaleDateString() : 'N/A'}</td>
+                    <td class="px-4 py-3 table-cell-text">${student.last_login ? new Date(student.last_login).toLocaleString() : 'Never'}</td>
+                    <td class="px-4 py-3 table-cell-text">${student.last_device || 'Unknown'}</td>
+                    <td class="px-4 py-3 table-cell-text font-medium">${student.videos_watched || 0}</td>
+                    <td class="px-4 py-3 table-cell-text">${student.total_logins || 0}</td>
+                    <td class="px-4 py-3">
+                        <span class="status-badge ${statusClass}">${statusText}</span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex space-x-2">
+                            <button onclick="showStudentDetails(${student.id})" class="action-button text-indigo-600 hover:text-indigo-800" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            ${student.is_blocked ? 
+                                `<button onclick="unblockStudent(${student.id})" class="action-button text-green-600 hover:text-green-800" title="Unblock">
+                                    <i class="fas fa-unlock"></i>
+                                </button>` :
+                                `<button onclick="showBlockStudentModal(${student.id}, '${student.name}')" class="action-button text-yellow-600 hover:text-yellow-800" title="Block">
+                                    <i class="fas fa-ban"></i>
+                                </button>`
+                            }
+                            <button onclick="showResetPasswordModal(${student.id}, '${student.name}')" class="action-button text-yellow-600 hover:text-yellow-800" title="Reset Password">
+                                <i class="fas fa-key"></i>
+                            </button>
+                            ${student.is_blocked ? `
+                                <button onclick="showBlockReason('${student.block_reason || 'No reason provided'}')" class="action-button text-purple-600 hover:text-purple-800" title="View Block Reason">
+                                    <i class="fas fa-info-circle"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function showBlockReason(reason) {
+            if (window.notify) window.notify.info(`Block Reason: ${reason}`);
+            else alert(`Block Reason: ${reason}`);
+        }
+
+        async function loadVideos() {
+            try {
+                videos = await apiCall('/api/videos');
+                debugLog(`Loaded ${videos.length} videos`);
+                
+                if (currentTab === 'videos') {
+                    displayVideos();
+                }
+            } catch (error) {
+                console.error('Error loading videos:', error);
+                if (window.notify) window.notify.error('Failed to load videos');
+            }
+        }
+
+        function displayVideos() {
+            const grid = document.getElementById('videosGrid');
+            
+            if (!videos.length) {
+                grid.innerHTML = '<div class="col-span-full text-center py-12"><i class="fas fa-video-slash text-5xl text-gray-300 mb-4"></i><p class="text-gray-500 text-lg">No videos uploaded yet.</p></div>';
+                return;
+            }
+
+            grid.innerHTML = videos.map(video => `
+                <div class="bg-white border rounded-lg p-5 hover:shadow-lg transition">
+                    <div class="relative mb-3">
+                        <div class="bg-gradient-to-r from-indigo-500 to-purple-600 h-32 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-play-circle text-white text-4xl opacity-50"></i>
+                        </div>
+                        <div class="absolute top-2 right-2 flex space-x-1">
+                            <button onclick="showEditVideoModal(${video.id}, '${video.title}', '${video.description || ''}')" class="bg-blue-500 hover:bg-blue-600 text-white w-10 h-10 rounded-full flex items-center justify-center transition" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteVideo(${video.id})" class="bg-red-500 hover:bg-red-600 text-white w-10 h-10 rounded-full flex items-center justify-center transition" title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <h4 class="font-semibold text-lg mb-1 truncate" title="${video.title}">${video.title}</h4>
+                    <p class="text-sm text-gray-500 mb-2 truncate">${video.filename}</p>
+                    <div class="flex justify-between text-sm text-gray-400">
+                        <span><i class="fas fa-eye mr-1"></i> ${video.views || 0} views</span>
+                        <span>${formatFileSize(video.size)}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadBackups() {
+            try {
+                const response = await fetch('/api/admin/backups');
+                backups = await response.json();
+                debugLog(`Loaded ${backups.length} backups`);
+                
+                if (currentTab === 'backup') {
+                    displayBackups();
+                }
+            } catch (error) {
+                console.error('Error loading backups:', error);
+            }
+        }
+
+        function displayBackups() {
+            const select = document.getElementById('backupSelect');
+            const tbody = document.getElementById('backupHistoryBody');
+            
+            if (backups && backups.length) {
+                select.innerHTML = '<option value="">Select a backup...</option>' + 
+                    backups.map(b => `<option value="${b.file}">${b.file} (${b.size})</option>`).join('');
+                
+                tbody.innerHTML = backups.map(backup => `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 font-mono text-sm">${backup.file}</td>
+                        <td class="px-4 py-3 table-cell-text">${backup.size}</td>
+                        <td class="px-4 py-3 table-cell-text">${backup.created ? new Date(backup.created).toLocaleString() : 'N/A'}</td>
+                        <td class="px-4 py-3">
+                            <div class="flex space-x-2">
+                                <button onclick="restoreBackupFile('${backup.file}')" class="action-button text-blue-600 hover:text-blue-800" title="Restore">
+                                    <i class="fas fa-undo"></i>
+                                </button>
+                                <a href="/api/admin/backup/download/${backup.file}" class="action-button text-green-600 hover:text-green-800" title="Download">
+                                    <i class="fas fa-download"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                select.innerHTML = '<option value="">No backups available</option>';
+                tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-gray-500 text-base">No backups found</td></tr>';
+            }
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            debugLog(`Switching to tab: ${tab}`);
+            
+            ['dashboard', 'users', 'students', 'videos', 'backup'].forEach(t => {
+                const panel = document.getElementById(t + 'Panel');
+                const tabBtn = document.getElementById(t + 'Tab');
+                if (panel) panel.classList.add('hidden');
+                if (tabBtn) {
+                    tabBtn.classList.remove('border-indigo-600', 'text-indigo-600');
+                    tabBtn.classList.add('border-transparent', 'text-gray-500');
+                }
+            });
+            
+            const selectedPanel = document.getElementById(tab + 'Panel');
+            const selectedTab = document.getElementById(tab + 'Tab');
+            if (selectedPanel) selectedPanel.classList.remove('hidden');
+            if (selectedTab) {
+                selectedTab.classList.add('border-indigo-600', 'text-indigo-600');
+                selectedTab.classList.remove('border-transparent', 'text-gray-500');
+            }
+
+            switch(tab) {
+                case 'users':
+                    displayUsers();
+                    break;
+                case 'students':
+                    filterAndDisplayStudents();
+                    break;
+                case 'videos':
+                    displayVideos();
+                    break;
+                case 'backup':
+                    displayBackups();
+                    break;
+            }
+        }
+
+        async function createUser(event) {
+            event.preventDefault();
+            
+            if (isProcessing.update) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const form = event.target;
+            const formData = new FormData(form);
+            
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="loading-spinner"></span>Creating...';
+            submitBtn.disabled = true;
+            isProcessing.update = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Creating user...', Object.fromEntries(formData));
+                
+                const data = await apiCall('/api/admin/users', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        name: formData.get('name'),
+                        email: formData.get('email'),
+                        password: formData.get('password'),
+                        role: formData.get('role')
+                    })
+                });
+
+                if (window.notify) window.notify.success('User created successfully!');
+                else alert('User created successfully!');
+                
+                hideCreateUserModal();
+                await refreshAllData();
+                form.reset();
+                
+                debugLog('User created successfully');
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+                isProcessing.update = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        function showEditUserModal(userId) {
+            const user = users.find(u => u.id === userId);
+            if (!user) {
+                if (window.notify) window.notify.error('User not found');
+                return;
+            }
+            
+            document.getElementById('editUserId').value = user.id;
+            document.getElementById('editUserName').value = user.name;
+            document.getElementById('editUserEmail').value = user.email;
+            document.getElementById('editUserRole').value = user.role;
+            document.getElementById('editUserActive').checked = user.is_active === 1;
+            document.getElementById('editUserBlocked').checked = user.is_blocked === 1;
+            document.getElementById('editBlockReason').value = user.block_reason || '';
+            
+            document.getElementById('blockReasonContainer').style.display = user.is_blocked ? 'block' : 'none';
+            
+            document.getElementById('editUserModal').classList.remove('hidden');
+            document.getElementById('editUserModal').classList.add('flex');
+        }
+
+        async function updateUser(event) {
+            event.preventDefault();
+            
+            if (isProcessing.update) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const userId = document.getElementById('editUserId').value;
+            const isBlocked = document.getElementById('editUserBlocked').checked;
+            
+            const userData = {
+                name: document.getElementById('editUserName').value,
+                email: document.getElementById('editUserEmail').value,
+                role: document.getElementById('editUserRole').value,
+                is_active: document.getElementById('editUserActive').checked,
+                is_blocked: isBlocked,
+                block_reason: isBlocked ? document.getElementById('editBlockReason').value : null
+            };
+            
+            const submitBtn = document.getElementById('updateUserBtn');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="loading-spinner"></span>Updating...';
+            submitBtn.disabled = true;
+            isProcessing.update = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Updating user...', { userId, ...userData });
+                
+                const data = await apiCall(`/api/admin/users/${userId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(userData)
+                });
+
+                if (window.notify) window.notify.success('User updated successfully!');
+                else alert('User updated successfully!');
+                
+                hideEditUserModal();
+                await refreshAllData();
+                
+                debugLog('User updated successfully');
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+                isProcessing.update = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        async function deleteUser(userId) {
+            console.log('🔍 deleteUser called with userId:', userId);
+            console.log('🔍 notify object:', window.notify);
+            
+            // Check if notify exists
+            if (!window.notify) {
+                console.error('❌ notify is undefined! Using fallback confirm');
+                if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+                    return;
+                }
+            } else {
+                // Use notify if available
+                if (!await window.notify.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+                    return;
+                }
+            }
+            
+            if (isProcessing.delete) {
+                if (window.notify) window.notify.warning('Already processing...');
+                else console.warn('Already processing...');
+                return;
+            }
+            
+            isProcessing.delete = true;
+            showRefreshIndicator();
+            
+            const deleteButtons = document.querySelectorAll(`button[onclick="deleteUser(${userId})"]`);
+            const originalContents = [];
+            
+            deleteButtons.forEach((btn, index) => {
+                originalContents[index] = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+            });
+
+            try {
+                debugLog(`Deleting user ID: ${userId}`);
+                
+                const response = await fetch(`/api/admin/users/${userId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    if (window.notify) window.notify.success('User deleted successfully!');
+                    else alert('✅ User deleted successfully!');
+                    
+                    await refreshAllData();
+                    
+                    debugLog('User deleted successfully', data);
+                } else {
+                    throw new Error(data.error || `HTTP ${response.status}`);
+                }
+            } catch (error) {
+                console.error('❌ Delete error:', error);
+                if (window.notify) window.notify.error('Failed to delete: ' + error.message);
+                else alert('❌ Failed to delete: ' + error.message);
+            } finally {
+                isProcessing.delete = false;
+                hideRefreshIndicator();
+                
+                deleteButtons.forEach((btn, index) => {
+                    btn.innerHTML = originalContents[index];
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                });
+            }
+        }
+
+        function showResetPasswordModal(userId, username) {
+            currentResetUserId = userId;
+            document.getElementById('resetUsername').textContent = username;
+            document.getElementById('resetPasswordResult').classList.add('hidden');
+            document.getElementById('resetPasswordConfirm').style.display = 'block';
+            document.getElementById('resetPasswordClose').classList.add('hidden');
+            document.getElementById('resetPasswordModal').classList.remove('hidden');
+            document.getElementById('resetPasswordModal').classList.add('flex');
+        }
+
+        async function confirmResetPassword() {
+            if (isProcessing.reset) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const confirmBtn = document.getElementById('resetPasswordBtn');
+            const originalText = confirmBtn.innerHTML;
+            confirmBtn.innerHTML = '<span class="loading-spinner"></span>Resetting...';
+            confirmBtn.disabled = true;
+            isProcessing.reset = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog(`Resetting password for user ID: ${currentResetUserId}`);
+                
+                const data = await apiCall(`/api/admin/users/${currentResetUserId}/reset-password`, {
+                    method: 'POST'
+                });
+
+                document.getElementById('newPasswordDisplay').textContent = data.newPassword;
+                document.getElementById('resetUsername').textContent = data.username;
+                document.getElementById('resetPasswordResult').classList.remove('hidden');
+                document.getElementById('resetPasswordConfirm').style.display = 'none';
+                document.getElementById('resetPasswordClose').classList.remove('hidden');
+                
+                if (window.notify) window.notify.success(`Password reset successfully for ${data.username}`);
+                else alert(`Password reset successfully for ${data.username}`);
+                
+                debugLog('Password reset successfully', data);
+                
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+                hideResetPasswordModal();
+            } finally {
+                confirmBtn.innerHTML = originalText;
+                confirmBtn.disabled = false;
+                isProcessing.reset = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        function copyNewPassword() {
+            const password = document.getElementById('newPasswordDisplay').textContent;
+            navigator.clipboard.writeText(password).then(() => {
+                if (window.notify) window.notify.success('Password copied to clipboard!');
+                else alert('Password copied to clipboard!');
+            });
+        }
+
+        function hideResetPasswordModal() {
+            document.getElementById('resetPasswordModal').classList.add('hidden');
+            document.getElementById('resetPasswordModal').classList.remove('flex');
+            document.getElementById('resetPasswordResult').classList.add('hidden');
+            document.getElementById('resetPasswordConfirm').style.display = 'block';
+            document.getElementById('resetPasswordClose').classList.add('hidden');
+        }
+        function showBlockStudentModal(studentId, studentName) {
+            document.getElementById('blockStudentId').value = studentId;
+            document.getElementById('blockStudentName').textContent = studentName;
+            document.getElementById('blockReason').value = '';
+            document.getElementById('blockStudentModal').classList.remove('hidden');
+            document.getElementById('blockStudentModal').classList.add('flex');
+        }
+
+        function hideBlockStudentModal() {
+            document.getElementById('blockStudentModal').classList.add('hidden');
+            document.getElementById('blockStudentModal').classList.remove('flex');
+        }
+
+        async function confirmBlockStudent() {
+            if (isProcessing.block) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const studentId = document.getElementById('blockStudentId').value;
+            const reason = document.getElementById('blockReason').value.trim();
+            
+            if (!reason) {
+                if (window.notify) window.notify.error('Please enter a reason for blocking');
+                else alert('Please enter a reason for blocking');
+                return;
+            }
+
+            const blockBtn = document.getElementById('confirmBlockBtn');
+            const originalText = blockBtn.innerHTML;
+            blockBtn.innerHTML = '<span class="loading-spinner"></span>Blocking...';
+            blockBtn.disabled = true;
+            isProcessing.block = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog(`Blocking student ID: ${studentId}`, { reason });
+                
+                const data = await apiCall(`/api/admin/students/${studentId}/block`, {
+                    method: 'POST',
+                    body: JSON.stringify({ reason })
+                });
+
+                if (window.notify) window.notify.success('Student blocked successfully!');
+                else alert('Student blocked successfully!');
+                
+                hideBlockStudentModal();
+                await refreshAllData();
+                
+                debugLog('Student blocked successfully');
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                blockBtn.innerHTML = originalText;
+                blockBtn.disabled = false;
+                isProcessing.block = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        async function unblockStudent(studentId) {
+            if (isProcessing.unblock) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            if (!window.notify) {
+                if (!confirm('Are you sure you want to unblock this student?')) return;
+            } else {
+                if (!await window.notify.confirm('Are you sure you want to unblock this student?')) return;
+            }
+            
+            isProcessing.unblock = true;
+            showRefreshIndicator();
+            
+            const buttons = document.querySelectorAll(`button[onclick="unblockStudent(${studentId})"]`);
+            buttons.forEach(btn => {
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                btn.disabled = true;
+            });
+
+            try {
+                debugLog(`Unblocking student ID: ${studentId}`);
+                
+                const data = await apiCall(`/api/admin/students/${studentId}/unblock`, {
+                    method: 'POST'
+                });
+
+                if (window.notify) window.notify.success('Student unblocked successfully!');
+                else alert('Student unblocked successfully!');
+                
+                await refreshAllData();
+                
+                debugLog('Student unblocked successfully', data);
+                
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                isProcessing.unblock = false;
+                hideRefreshIndicator();
+                
+                buttons.forEach(btn => {
+                    btn.innerHTML = '<i class="fas fa-unlock"></i>';
+                    btn.disabled = false;
+                });
+            }
+        }
+
+        async function showStudentDetails(studentId) {
+            try {
+                showRefreshIndicator();
+                debugLog(`Loading student details for ID: ${studentId}`);
+                
+                const response = await fetch(`/api/admin/students/${studentId}/progress`);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to load student details');
+                }
+                
+                document.getElementById('studentDetailName').textContent = data.student.name;
+                document.getElementById('studentDetailVideos').textContent = data.stats.completedVideos;
+                document.getElementById('studentDetailRate').textContent = data.stats.completionRate + '%';
+                document.getElementById('studentDetailLogins').textContent = data.stats.totalLogins;
+                
+                const existingBlockInfo = document.querySelector('.block-info');
+                if (existingBlockInfo) existingBlockInfo.remove();
+                
+                if (data.student.is_blocked) {
+                    const blockInfo = document.createElement('div');
+                    blockInfo.className = 'block-info mb-4 p-3 bg-red-50 border border-red-200 rounded-lg';
+                    blockInfo.innerHTML = `
+                        <p class="text-sm text-red-800">
+                            <strong>Blocked:</strong> ${data.student.blocked_at ? new Date(data.student.blocked_at).toLocaleString() : 'N/A'}<br>
+                            <strong>Reason:</strong> ${data.student.block_reason || 'No reason provided'}
+                        </p>
+                    `;
+                    document.getElementById('studentDetailsModal').querySelector('.modal-title').after(blockInfo);
+                }
+                
+                const videoHtml = data.videos.map(v => `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded">
+                        <span class="text-base font-medium">${v.title}</span>
+                        <span class="text-sm ${v.completed ? 'text-green-600' : 'text-gray-500'}">
+                            ${v.completed ? '✓ Completed' : 'Not started'}
+                            ${v.watched_at ? ` (${new Date(v.watched_at).toLocaleDateString()})` : ''}
+                        </span>
+                    </div>
+                `).join('');
+                document.getElementById('studentVideoProgress').innerHTML = videoHtml || '<p class="text-gray-500 text-base">No videos available</p>';
+                
+                const historyHtml = data.loginHistory.map(h => `
+                    <tr>
+                        <td class="px-4 py-3 text-base">${h.login_time ? new Date(h.login_time).toLocaleString() : 'N/A'}</td>
+                        <td class="px-4 py-3 text-base">${h.ip_address || 'Unknown'}</td>
+                        <td class="px-4 py-3 text-base">${h.device_info || 'Unknown'}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('studentLoginHistory').innerHTML = historyHtml || '<tr><td colspan="3" class="px-4 py-3 text-center text-gray-500 text-base">No login history</td></tr>';
+                
+                document.getElementById('studentDetailsModal').classList.remove('hidden');
+                document.getElementById('studentDetailsModal').classList.add('flex');
+                
+                debugLog('Student details loaded successfully');
+            } catch (error) {
+                console.error('Error loading student details:', error);
+                if (window.notify) window.notify.error('Failed to load student details');
+                else alert('Failed to load student details');
+            } finally {
+                hideRefreshIndicator();
+            }
+        }
+
+        function hideStudentDetailsModal() {
+            document.getElementById('studentDetailsModal').classList.add('hidden');
+            document.getElementById('studentDetailsModal').classList.remove('flex');
+        }
+
+        async function uploadVideoWithTitle(event) {
+            event.preventDefault();
+            
+            if (isProcessing.update) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const title = document.getElementById('videoTitle').value;
+            const description = document.getElementById('videoDescription').value;
+            const fileInput = document.getElementById('videoFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                if (window.notify) window.notify.error('Please select a video file');
+                else alert('Please select a video file');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('video', file);
+            formData.append('title', title);
+            formData.append('description', description);
+
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="loading-spinner"></span>Uploading...';
+            submitBtn.disabled = true;
+            isProcessing.update = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Uploading video...', { title, file: file.name });
+                
+                const response = await fetch('/api/admin/videos', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Upload failed');
+                }
+
+                if (window.notify) window.notify.success('Video uploaded successfully!');
+                else alert('Video uploaded successfully!');
+                
+                hideUploadVideoModal();
+                await refreshAllData();
+                document.getElementById('uploadVideoForm').reset();
+                
+                debugLog('Video uploaded successfully', data);
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+                isProcessing.update = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        function showUploadVideoModal() {
+            document.getElementById('uploadVideoModal').classList.remove('hidden');
+            document.getElementById('uploadVideoModal').classList.add('flex');
+        }
+
+        function hideUploadVideoModal() {
+            document.getElementById('uploadVideoModal').classList.add('hidden');
+            document.getElementById('uploadVideoModal').classList.remove('flex');
+        }
+
+        function showEditVideoModal(id, title, description) {
+            document.getElementById('editVideoId').value = id;
+            document.getElementById('editVideoTitle').value = title;
+            document.getElementById('editVideoDescription').value = description || '';
+            document.getElementById('editVideoModal').classList.remove('hidden');
+            document.getElementById('editVideoModal').classList.add('flex');
+        }
+
+        function hideEditVideoModal() {
+            document.getElementById('editVideoModal').classList.add('hidden');
+            document.getElementById('editVideoModal').classList.remove('flex');
+        }
+
+        async function updateVideo(event) {
+            event.preventDefault();
+            
+            if (isProcessing.update) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const videoId = document.getElementById('editVideoId').value;
+            const title = document.getElementById('editVideoTitle').value;
+            const description = document.getElementById('editVideoDescription').value;
+            
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="loading-spinner"></span>Updating...';
+            submitBtn.disabled = true;
+            isProcessing.update = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Updating video...', { videoId, title });
+                
+                const data = await apiCall(`/api/admin/videos/${videoId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ title, description })
+                });
+
+                if (window.notify) window.notify.success('Video updated successfully!');
+                else alert('Video updated successfully!');
+                
+                hideEditVideoModal();
+                await refreshAllData();
+                
+                debugLog('Video updated successfully');
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+                isProcessing.update = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        async function deleteVideo(videoId) {
+            if (!window.notify) {
+                if (!confirm('Are you sure you want to delete this video?')) return;
+            } else {
+                if (!await window.notify.confirm('Are you sure you want to delete this video?')) return;
+            }
+            
+            showRefreshIndicator();
+            
+            try {
+                debugLog('Deleting video...', { videoId });
+                
+                const response = await fetch(`/api/admin/videos/${videoId}`, {
+                    method: 'DELETE'
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Delete failed');
+                }
+
+                if (window.notify) window.notify.success('Video deleted successfully!');
+                else alert('Video deleted successfully!');
+                
+                await refreshAllData();
+                
+                debugLog('Video deleted successfully');
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                hideRefreshIndicator();
+            }
+        }
+
+        async function createBackup(event) {
+            if (isProcessing.backup) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const btn = document.getElementById('createBackupBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="loading-spinner"></span>Creating...';
+            btn.disabled = true;
+            isProcessing.backup = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Creating backup...');
+                
+                const response = await fetch('/api/admin/backup', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Backup failed');
+                }
+
+                if (window.notify) window.notify.success('Backup created successfully!');
+                else alert('Backup created successfully!');
+                
+                await refreshAllData();
+                
+                debugLog('Backup created successfully', data);
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                isProcessing.backup = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        async function uploadBackup(input) {
+            if (isProcessing.backup) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const file = input.files[0];
+            if (!file) return;
+
+            if (!file.name.endsWith('.db')) {
+                if (window.notify) window.notify.error('Please select a valid .db backup file');
+                else alert('Please select a valid .db backup file');
+                input.value = '';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('backup', file);
+
+            const uploadBtn = document.getElementById('uploadBackupBtn');
+            const originalText = uploadBtn.innerHTML;
+            uploadBtn.innerHTML = '<span class="loading-spinner"></span>Uploading...';
+            uploadBtn.disabled = true;
+            isProcessing.backup = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Uploading backup...', { filename: file.name });
+                
+                const response = await fetch('/api/admin/upload-backup', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'Upload failed');
+                }
+
+                if (window.notify) window.notify.success('Backup uploaded successfully!');
+                else alert('Backup uploaded successfully!');
+                
+                await refreshAllData();
+                
+                debugLog('Backup uploaded successfully', data);
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                uploadBtn.innerHTML = originalText;
+                uploadBtn.disabled = false;
+                input.value = '';
+                isProcessing.backup = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        async function restoreBackup(event) {
+            if (isProcessing.restore) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            const file = document.getElementById('backupSelect').value;
+            if (!file) {
+                if (window.notify) window.notify.error('Please select a backup file');
+                else alert('Please select a backup file');
+                return;
+            }
+            
+            if (!window.notify) {
+                if (!confirm('WARNING: This will replace the current database. All current data will be lost. Continue?')) return;
+            } else {
+                if (!await window.notify.confirm('WARNING: This will replace the current database. All current data will be lost. Continue?')) return;
+            }
+            
+            const restoreBtn = document.getElementById('restoreBackupBtn');
+            const originalText = restoreBtn.innerHTML;
+            restoreBtn.innerHTML = '<span class="loading-spinner"></span>Restoring...';
+            restoreBtn.disabled = true;
+            isProcessing.restore = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Restoring backup...', { file });
+                
+                const response = await fetch(`/api/admin/restore/${file}`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    if (window.notify) window.notify.success('Database restored successfully! The page will reload.');
+                    else alert('Database restored successfully! The page will reload.');
+                    setTimeout(() => window.location.reload(), 2000);
+                } else {
+                    const data = await response.json();
+                    throw new Error(data.error || 'Restore failed');
+                }
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+                restoreBtn.innerHTML = originalText;
+                restoreBtn.disabled = false;
+                isProcessing.restore = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        async function restoreBackupFile(file) {
+            if (isProcessing.restore) {
+                if (window.notify) window.notify.warning('Already processing...');
+                return;
+            }
+            
+            if (!window.notify) {
+                if (!confirm('WARNING: This will replace the current database. All current data will be lost. Continue?')) return;
+            } else {
+                if (!await window.notify.confirm('WARNING: This will replace the current database. All current data will be lost. Continue?')) return;
+            }
+            
+            isProcessing.restore = true;
+            showRefreshIndicator();
+
+            try {
+                debugLog('Restoring backup file...', { file });
+                
+                const response = await fetch(`/api/admin/restore/${file}`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    if (window.notify) window.notify.success('Database restored successfully! The page will reload.');
+                    else alert('Database restored successfully! The page will reload.');
+                    setTimeout(() => window.location.reload(), 2000);
+                } else {
+                    const data = await response.json();
+                    throw new Error(data.error || 'Restore failed');
+                }
+            } catch (error) {
+                if (window.notify) window.notify.error(error.message);
+                else alert('Error: ' + error.message);
+            } finally {
+                isProcessing.restore = false;
+                hideRefreshIndicator();
+            }
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            return (bytes / Math.pow(1024, i)).toFixed(2) + ' ' + sizes[i];
+        }
+
+        function showCreateUserModal() {
+            document.getElementById('createUserModal').classList.remove('hidden');
+            document.getElementById('createUserModal').classList.add('flex');
+        }
+
+        function hideCreateUserModal() {
+            document.getElementById('createUserModal').classList.add('hidden');
+            document.getElementById('createUserModal').classList.remove('flex');
+        }
+
+        function hideEditUserModal() {
+            document.getElementById('editUserModal').classList.add('hidden');
+            document.getElementById('editUserModal').classList.remove('flex');
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/';
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            debugLog('DOM loaded, initializing admin panel...');
+            
+            const studentSearch = document.getElementById('studentSearch');
+            const studentFilter = document.getElementById('studentFilter');
+            
+            if (studentSearch) {
+                studentSearch.addEventListener('input', () => {
+                    if (currentTab === 'students') filterAndDisplayStudents();
+                });
+            }
+            if (studentFilter) {
+                studentFilter.addEventListener('change', () => {
+                    if (currentTab === 'students') filterAndDisplayStudents();
+                });
+            }
+
+            const editUserBlocked = document.getElementById('editUserBlocked');
+            if (editUserBlocked) {
+                editUserBlocked.addEventListener('change', function(e) {
+                    document.getElementById('blockReasonContainer').style.display = e.target.checked ? 'block' : 'none';
+                });
+            }
+
+            loadAdmin();
+        });
+    </script>
+</body>
+</html>
